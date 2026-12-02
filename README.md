@@ -71,7 +71,7 @@ root or AWS account is needed, Docker only for `make test-docker`, and
 Terraform 1.9+ only for `make terraform`.
 
 ```bash
-make test         # 57 unit tests: wrappers, snapshot script, restore test, drift, coherence, Gatus lint
+make test         # 69 unit tests: wrappers, snapshot script, restore test, takeover, drift, coherence, Gatus lint
 make check        # lint the example Gatus config and check the example backup sources agree
 make demo         # backup -> restore test (green) -> silent corruption -> restore test (red)
 make test-docker  # the mailer family restored into a real Postgres (needs Docker; CI runs it)
@@ -146,8 +146,8 @@ tests/                        unittest suite (stdlib only, plus PyYAML for one m
 - **Firewall, intrusion-prevention, VPN ACL and tunnel configuration.** These
   are described, not published.
 - **Secrets handling details** beyond the pattern: per-endpoint tokens in
-  0600 files outside git, an encrypted secrets bundle, and a recovery
-  passphrase kept *outside* the system it recovers.
+  0600 files outside git, a daily secrets bundle in the private, versioned
+  offsite bucket, and recovery logins kept *outside* the system they recover.
 
 ## Related
 

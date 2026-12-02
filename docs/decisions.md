@@ -97,9 +97,9 @@ compromised. It should be able to add history, never erase it.
 
 ### 12. Recovery secrets live outside the system being recovered
 
-**Decision:** The offsite passphrase, the standby's SSH key, and the cloud,
-VPN and DNS admin logins are kept in a password manager that does not run on
-the homelab.
+**Decision:** The standby's SSH key and the cloud, VPN and DNS admin logins
+are kept in a password manager that does not run on the homelab, and so is
+the secrets bundle's passphrase when the bundle is encrypted.
 **Why:** If recovering the vault needs the vault, there is no recovery.
 **Cost:** Two places to keep in sync. The drill checks the emergency entry
 exists, by name only.

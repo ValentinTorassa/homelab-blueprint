@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" width="880" height="340" role="img" aria-labelledby="title desc">
 <title id="title">Cold standby in AWS</title>
-<desc id="desc">The home server ships small families and the gpg secrets bundle daily and large families weekly to a versioned S3 bucket with Object Lock, which the uploader cannot delete from. The stopped standby reads the bucket through a read-only instance role. The operator decides, starts it and runs takeover.sh --primary-is-down; only then does the standby serve users through the same tunnel.</desc>
+<desc id="desc">The home server ships small families and the secrets bundle daily and large families weekly to a versioned S3 bucket with Object Lock, which the uploader cannot delete from. The stopped standby reads the bucket through a read-only instance role. The operator decides, starts it and runs takeover.sh --primary-is-down; only then does the standby serve users through the same tunnel.</desc>
 <style>
 text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;fill:#f0f6fc}
 .mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}

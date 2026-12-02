@@ -315,7 +315,7 @@ def failure_path():
 
 def standby():
     s = Svg(880, 340, 'Cold standby in AWS',
-            'The home server ships small families and the gpg secrets bundle daily and large families '
+            'The home server ships small families and the secrets bundle daily and large families '
             'weekly to a versioned S3 bucket with Object Lock, which the uploader cannot delete from. '
             'The stopped standby reads the bucket through a read-only instance role. The operator '
             'decides, starts it and runs takeover.sh --primary-is-down; only then does the standby '

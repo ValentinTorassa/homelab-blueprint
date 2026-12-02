@@ -46,9 +46,11 @@ A daily job pushes the small, fast-changing families to S3 (RPO ≤ 24 h). The
 large, mostly-media ones go weekly (RPO ≤ 7 days). Before shipping, it refuses
 any `latest` that is missing, older than 36 h, or **empty**. A freshness-only
 check once passed empty directories every night with a green tick. Secrets
-(`.env` files and tunnel credentials) travel as a single gpg-encrypted
-bundle. Its passphrase lives in a password manager that does not depend on
-the homelab.
+(`.env` files and tunnel credentials) travel as a single daily bundle next to
+the data bundles, in either of two forms. A plain `.tar.gz` relies on the
+bucket's access control alone. A gpg-encrypted `.tar.gz.gpg` adds a passphrase,
+which then has to live in a password manager that does not depend on the
+homelab. The standby's takeover reads both.
 
 The bucket is versioned and has S3 Object Lock enabled.
 The uploader can put objects and read them back, but it **cannot delete
