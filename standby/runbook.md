@@ -8,8 +8,9 @@ hosts at the same time.**
 
 - [ ] `Jobs / backup-offsite-s3` is green: the bundles in S3 are fresh.
 - [ ] The emergency entry exists in the external password manager (check it by
-      name; don't open it). It holds the offsite passphrase, the standby's SSH
-      key, cloud console access, VPN admin, DNS and the registrar logins.
+      name; don't open it). It holds the standby's SSH key, cloud console
+      access, VPN admin, DNS and the registrar logins, and the secrets
+      bundle's passphrase if the bundle is encrypted.
 - [ ] The last drill passed, and its evidence log is filed.
 - [ ] The standby is `stopped`, and its resting instance type is the expected one.
 
@@ -50,14 +51,23 @@ Join the standby to the VPN with a fresh auth key, then SSH in over the VPN.
 ## 4. Take over
 
 ```bash
-sudo install -m 600 /dev/stdin /root/offsite.pass     # paste the passphrase, then Ctrl-D
-sudo /root/takeover.sh --pass-file /root/offsite.pass --primary-is-down
-sudo shred -u /root/offsite.pass
+sudo /root/takeover.sh --primary-is-down
 ```
 
 `takeover.sh` pulls the newest bundles, restores secrets and data, holds due
 jobs, removes the rehearsal block, starts the services and the tunnel, and
 prints what answers.
+
+It picks the secrets bundle before it pulls anything: the newest date in the
+name, and the plain form when a date has both. A plain `.tar.gz` needs
+nothing more. An encrypted `.tar.gz.gpg` needs its passphrase, and without it
+the script refuses before changing anything, naming the bundle:
+
+```bash
+sudo install -m 600 /dev/stdin /root/offsite.pass     # paste the passphrase, then Ctrl-D
+sudo /root/takeover.sh --primary-is-down --pass-file /root/offsite.pass
+sudo shred -u /root/offsite.pass
+```
 
 ## 5. Verify from the outside
 

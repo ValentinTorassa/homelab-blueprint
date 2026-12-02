@@ -25,7 +25,7 @@ until a person decides to use it.
 | Standby access to data | Instance role, **read-only** on the bucket ([`iam/standby-read-only.json`](iam/standby-read-only.json)); no access key on the box | The standby restores *from* the backups and can never modify them |
 | Network | No service port open. SSH from the operator's /32 at most; everything else over the VPN; IMDSv2 required | Nothing to attack while it is running for a drill |
 | Pre-staging | Runtimes installed, builds staged, units installed and **disabled**, bundles synced at bootstrap | A takeover pulls fresh data rather than building software |
-| Secrets | One gpg bundle. The passphrase, the standby's SSH key and the cloud, VPN and DNS admin logins sit in a password manager that does **not** depend on the homelab | Recovery must not need the system being recovered |
+| Secrets | One bundle a day in the same bucket, a plain `.tar.gz` or a gpg-encrypted `.tar.gz.gpg`; the takeover reads both. The standby's SSH key, the cloud, VPN and DNS admin logins, and the bundle's passphrase when it is encrypted sit in a password manager that does **not** depend on the homelab | Recovery must not need the system being recovered |
 
 ## Why cold, and why a human decides
 
@@ -52,7 +52,8 @@ until a person decides to use it.
 3. **Rehearsal block.** Until a real takeover removes it, `/etc/hosts` on the
    standby sends the external APIs the services call to `0.0.0.0`. A rehearsal
    cannot post, send or charge anything.
-4. **Dry run means no secrets.** `--dry-run` decrypts nothing, starts nothing,
+4. **Dry run means no secrets.** `--dry-run` names the secrets bundle it
+   would use, plain or encrypted, but never downloads it. It starts nothing,
    and strips every live API key from the staged job store.
 5. [`takeover-drill.sh`](takeover-drill.sh) is **hard-wired to dry-run**. The
    remote command is a constant, and flags that look like a real takeover are
@@ -78,7 +79,7 @@ make that condition observable instead of assumed.
 |---|---|
 | start request → `running` | 9 s |
 | `running` → SSH answers | 17 s |
-| `takeover.sh --dry-run`: pull the newest bundles from S3 and stage the data (no secrets decrypted, no service started) | 240 s |
+| `takeover.sh --dry-run`: pull the newest bundles from S3 and stage the data (no secrets downloaded, no service started) | 240 s |
 | **start request → data ready** | **266 s** |
 | stop → independently confirmed `stopped` | 24 s |
 | whole drill | 295 s |
