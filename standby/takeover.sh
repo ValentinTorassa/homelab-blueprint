@@ -22,7 +22,8 @@
 # changed.
 #
 # Steps:
-#   1. Pull the newest bundle of every family from S3 (same region: no egress).
+#   1. Pull the newest bundle of every family from S3 (same region: no egress)
+#      and check it. A damaged one stops the run with nothing changed.
 #   2. Unpack the secrets bundle (an encrypted one is decrypted first) and put
 #      back each service's .env and the tunnel credentials. On --dry-run the
 #      bundle is only named, never downloaded: a rehearsal host holds no live
@@ -79,6 +80,34 @@ choose_secrets_bundle() {
     echo "refusing: the secrets bundle $SECRETS_BUNDLE is encrypted (gpg): pass --pass-file with its passphrase" >&2
     return 2
   fi
+}
+
+# Step 1, one family: download the bundle, unpack it and check it against the
+# SHA256SUMS that backups/backup_snapshot.sh puts in every snapshot. A bundle
+# that fails stops the run here, before step 3 replaces the standby's copy.
+# (`tar ... && rm ...` would not stop it: `set -e` ignores a failure on the
+# left of `&&`.) Sets SNAPSHOT to the unpacked snapshot directory.
+pull_family() {
+  local fam="$1" obj="$2" dir="$STAGE/$1"
+  rm -rf "${STAGE:?}/$fam"; mkdir -p "$dir"
+  aws s3 cp "s3://$BUCKET/bundles/$fam/$obj" "$dir/" --region "$REGION" --only-show-errors || return 1
+  if ! tar -xf "$dir/$obj" -C "$dir"; then
+    damaged "$fam" "$obj" "it does not unpack"; return 1
+  fi
+  rm -f "$dir/$obj"
+  SNAPSHOT="$(find "$dir" -mindepth 1 -maxdepth 1 -type d | sort | tail -1)"
+  if [[ -z "$SNAPSHOT" ]]; then
+    damaged "$fam" "$obj" "there is no snapshot directory in it"; return 1
+  elif [[ ! -f "$SNAPSHOT/SHA256SUMS" ]]; then
+    log "  $fam: no SHA256SUMS in $obj, contents not verified"
+  elif ! (cd "$SNAPSHOT" && sha256sum --check --quiet --strict SHA256SUMS); then
+    damaged "$fam" "$obj" "its files do not match SHA256SUMS"; return 1
+  fi
+}
+
+damaged() {
+  echo "stopping: bundles/$1/$2 is damaged: $3. Nothing on this host was changed." >&2
+  echo "Move that object out of bundles/$1/ and run this again to use the bundle before it." >&2
 }
 
 # Step 2. The downloaded archive is deleted once unpacked, and also when
@@ -138,10 +167,8 @@ mkdir -p "$STAGE"
 for fam in "${FAMILIES[@]}"; do
   obj="$(newest "$fam")"
   [[ -n "$obj" ]] || { log "  no bundle for $fam"; exit 1; }
-  rm -rf "${STAGE:?}/$fam"; mkdir -p "$STAGE/$fam"
-  aws s3 cp "s3://$BUCKET/bundles/$fam/$obj" "$STAGE/$fam/" --region "$REGION" --only-show-errors
-  tar -xf "$STAGE/$fam/$obj" -C "$STAGE/$fam" && rm -f "$STAGE/$fam/$obj"
-  DIR[$fam]="$(find "$STAGE/$fam" -mindepth 1 -maxdepth 1 -type d | sort | tail -1)"
+  pull_family "$fam" "$obj"
+  DIR[$fam]="$SNAPSHOT"
   log "  $fam <- $obj"
 done
 

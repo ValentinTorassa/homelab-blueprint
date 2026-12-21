@@ -58,6 +58,12 @@ sudo /root/takeover.sh --primary-is-down
 jobs, removes the rehearsal block, starts the services and the tunnel, and
 prints what answers.
 
+A data bundle that does not unpack, or whose files do not match the
+`SHA256SUMS` inside it, stops the run before anything on the standby changes.
+The message names the object. Move it out of `bundles/<family>/` from a
+machine that can write to the bucket, and run the takeover again: it uses the
+bundle before it.
+
 It picks the secrets bundle before it pulls anything: the newest date in the
 name, and the plain form when a date has both. A plain `.tar.gz` needs
 nothing more. An encrypted `.tar.gz.gpg` needs its passphrase, and without it
