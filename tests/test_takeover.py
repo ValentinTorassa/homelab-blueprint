@@ -4,6 +4,7 @@ The script is sourced, so its functions run without root and without AWS: aws,
 gpg, install and getent are fakes on PATH that record every call. The fake gpg
 passes its input through, so a .gpg fixture is just a tar.gz.
 """
+import hashlib
 import os
 import subprocess
 import tarfile
@@ -209,6 +210,54 @@ class TakeoverTests(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertNotIn('secrets.tar.gz', self.staged())
         self.assertNotIn('install', self.calls_made())
+
+    # -- a data bundle ----------------------------------------------------------------
+
+    def bundle(self, name='2026-01-06.tar', sums=True, tamper=False, cut=0):
+        """A family's bundle, as an offsite job ships it: a tar of one snapshot directory."""
+        snap = self.root / 'src-app-a' / '2026-01-06_02-30-00'
+        (snap / 'data').mkdir(parents=True, exist_ok=True)
+        (snap / 'data' / 'app.db').write_bytes(b'rows' * 5000)
+        (snap / 'data' / 'notes.txt').write_text('hello\n')
+        (snap / 'SHA256SUMS').unlink(missing_ok=True)
+        if sums:
+            files = sorted(p for p in snap.rglob('*') if p.is_file())
+            (snap / 'SHA256SUMS').write_text(''.join(
+                f'{hashlib.sha256(p.read_bytes()).hexdigest()}  ./{p.relative_to(snap)}\n' for p in files))
+        if tamper:
+            (snap / 'data' / 'notes.txt').write_text('HELLO\n')
+        dest = self.bucket / 'bundles' / 'app-a' / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(dest, 'w') as tar:
+            tar.add(snap, arcname=snap.name)
+        if cut:
+            dest.write_bytes(dest.read_bytes()[:-cut])
+        return name
+
+    def pull(self, name):
+        """Step 1 for one family, under the same `set -e` as a real run."""
+        return self.bash(f'pull_family app-a {name}\necho "went on with ${{SNAPSHOT##*/}}"')
+
+    def test_a_good_bundle_is_unpacked_and_its_archive_removed(self):
+        proc = self.pull(self.bundle())
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('went on with 2026-01-06_02-30-00', proc.stdout)
+        self.assertEqual([p.name for p in (self.stage / 'app-a').iterdir()], ['2026-01-06_02-30-00'])
+
+    def test_a_damaged_bundle_stops_the_run(self):
+        for why, kwargs in (('does not unpack', {'cut': 15000}),
+                            ('do not match SHA256SUMS', {'tamper': True})):
+            with self.subTest(why=why):
+                proc = self.pull(self.bundle(**kwargs))
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn('bundles/app-a/2026-01-06.tar is damaged', proc.stderr)
+                self.assertIn(why, proc.stderr)
+                self.assertNotIn('went on', proc.stdout)
+
+    def test_a_bundle_without_sums_is_used_but_said(self):
+        proc = self.pull(self.bundle(sums=False))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('contents not verified', proc.stdout)
 
     # -- the script itself -----------------------------------------------------------
 
